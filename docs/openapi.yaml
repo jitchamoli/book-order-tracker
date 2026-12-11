@@ -1,0 +1,383 @@
+openapi: 3.1.0
+info:
+  title: Book Order Tracker API
+  version: 1.0.0
+  description: |
+    Browse the book catalog, manage a customer session, and track demo orders.
+    Catalog reads are public. Demo orders remain public and in memory until
+    checkout and customer ownership are added.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development
+tags:
+  - name: Books
+    description: Browse the catalog.
+  - name: Accounts
+    description: Register and manage a customer session.
+  - name: Orders
+    description: Submit and retrieve demo orders.
+
+paths:
+  /api/v1/books:
+    get:
+      tags: [Books]
+      operationId: listBooks
+      summary: List books
+      description: Books sort by title and then by ID. A page past the end has an empty items array.
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Maximum number of books in a page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: A page of books and counts for the whole catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookPage'
+              example:
+                items:
+                  - id: 10
+                    isbn: '9780001000094'
+                    title: A Field Guide to Astronomy
+                    author: Maya Chen
+                    price: 27.99
+                    currency: USD
+                page: 0
+                size: 1
+                totalElements: 100
+                totalPages: 100
+        '400':
+          description: The page or size is invalid.
+
+  /api/v1/auth/csrf:
+    get:
+      tags: [Accounts]
+      operationId: getCsrfToken
+      summary: Get a CSRF token
+      description: |
+        Keep the JSESSIONID cookie in your client. Send the token in the header
+        named by headerName when registering, signing in, or signing out.
+        Fetch a fresh token after a successful sign-in or logout.
+      responses:
+        '200':
+          description: The token and the header name to send it in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfToken'
+
+  /api/v1/auth/register:
+    post:
+      tags: [Accounts]
+      operationId: register
+      summary: Register a customer
+      description: |
+        Use the session cookie and CSRF token from GET /api/v1/auth/csrf.
+        Registration leaves sign-in as a separate step.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+            example:
+              email: reader@example.test
+              password: a local test passphrase
+      responses:
+        '204':
+          description: Registration processed. A new or existing email produces the same status.
+        '400':
+          description: The request body, email, or password is invalid.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+        '415':
+          description: Registration expects a JSON request body.
+
+  /api/v1/auth/login:
+    post:
+      tags: [Accounts]
+      operationId: signIn
+      summary: Sign in with email and password
+      description: |
+        Send email and password as form fields. Preserve the session cookie
+        returned after a successful login.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+            example:
+              email: reader@example.test
+              password: a local test passphrase
+      responses:
+        '204':
+          description: Signed in. The server rotates the session ID.
+          headers:
+            Set-Cookie:
+              description: The refreshed JSESSIONID cookie.
+              schema:
+                type: string
+        '401':
+          description: The email or password is invalid.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+
+  /api/v1/auth/me:
+    get:
+      tags: [Accounts]
+      operationId: getCurrentAccount
+      summary: Get the signed-in account
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The account associated with the current session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                id: c842393d-e6c5-4272-a3ce-f731977c9695
+                email: reader@example.test
+                createdAt: '2026-12-11T06:00:00Z'
+        '401':
+          description: A signed-in session is required.
+        '404':
+          description: The account associated with the session no longer exists.
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Accounts]
+      operationId: signOut
+      summary: Sign out
+      description: Get a fresh CSRF token after sign-in before sending this request.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        '204':
+          description: Session invalidated and the session cookie cleared.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+
+  /api/v1/orders:
+    post:
+      tags: [Orders]
+      operationId: placeOrder
+      summary: Place a demo order
+      description: Accepts one product ID and quantity. The order starts in PENDING status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+            example:
+              productId: BOOK-002
+              quantity: 2
+      responses:
+        '202':
+          description: Order accepted. Use the Location path to retrieve it.
+          headers:
+            Location:
+              description: Relative path to the order.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/orders/05ebb3aa-983d-4005-9b76-b65c6235a586
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: The request body, product ID, or quantity is invalid.
+        '415':
+          description: Order submission expects a JSON request body.
+
+  /api/v1/orders/{id}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Get a demo order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order ID returned when the order was placed.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The requested order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: 05ebb3aa-983d-4005-9b76-b65c6235a586
+                productId: BOOK-002
+                quantity: 2
+                status: PENDING
+        '400':
+          description: The order ID is malformed.
+        '404':
+          description: No order exists for the given ID.
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: |
+        Use the client's cookie jar. Auth POST requests use the session from
+        the CSRF endpoint. GET /api/v1/auth/me requires a signed-in session.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-TOKEN
+      description: Value returned by GET /api/v1/auth/csrf for the current session.
+  responses:
+    CsrfRejected:
+      description: The CSRF token is missing, invalid, or does not match the session.
+  schemas:
+    Book:
+      type: object
+      required: [id, isbn, title, author, price, currency]
+      properties:
+        id:
+          type: integer
+          format: int64
+        isbn:
+          type: string
+        title:
+          type: string
+        author:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        currency:
+          type: string
+          example: USD
+    BookPage:
+      type: object
+      required: [items, page, size, totalElements, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Book'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int64
+          minimum: 0
+    CsrfToken:
+      type: object
+      required: [headerName, token]
+      properties:
+        headerName:
+          type: string
+          example: X-CSRF-TOKEN
+        token:
+          type: string
+          description: Token for requests in the current session.
+    RegistrationRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 15
+          maxLength: 128
+          writeOnly: true
+    Account:
+      type: object
+      required: [id, email, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+    OrderRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: string
+          description: Nonblank product ID.
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+    Order:
+      type: object
+      required: [id, productId, quantity, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        status:
+          type: string
+          example: PENDING

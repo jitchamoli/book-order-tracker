@@ -45,10 +45,17 @@ docker compose exec -T db psql -U bookshop -d bookshop \
 The script loads 100 fictional books on an empty catalog. You can rerun it
 safely because it skips existing ISBNs.
 
-## Books API
+## API reference
+
+The [OpenAPI spec](docs/openapi.yaml) documents the books, accounts, and orders
+endpoints. In Postman, choose **Import**, select `docs/openapi.yaml`, and import
+it as a collection. For signup and sign-in, follow the CSRF and session-cookie
+steps in the Accounts API section.
 
 The URL includes the major API version. Compatible additions stay in `v1`.
 Breaking contract changes use a new major version.
+
+## Books API
 
 ```sh
 curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
