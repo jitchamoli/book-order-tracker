@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:19.0
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: bookshop
+      POSTGRES_USER: bookshop
+      POSTGRES_PASSWORD: bookshop-local
+    volumes:
+      - bookshop-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bookshop", "-d", "bookshop"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  bookshop-data:
