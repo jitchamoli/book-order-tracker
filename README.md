@@ -23,19 +23,26 @@ project and Maven runner. In the run configuration for
 `BookOrderTrackerApplication`, set `SPRING_PROFILES_ACTIVE=local`.
 Use the Maven `test` goal from the IDE to run the suite with the Mockito agent.
 
+### Seed the local catalog
+
+The catalog starts empty. Once Spring Boot has started with the `local` profile
+and Flyway has created the `books` table, open a second terminal in the project
+root and run [`scripts/seed-books.sql`](scripts/seed-books.sql).
+
+```sh
+docker compose exec -T db psql -U bookshop -d bookshop \
+  -v ON_ERROR_STOP=1 -f - < scripts/seed-books.sql
+```
+
+The script loads 100 fictional books on an empty catalog. You can rerun it
+safely because it skips existing ISBNs.
+
 ## Books API
 
 The URL includes the major API version. Compatible additions stay in `v1`.
 Breaking contract changes use a new major version.
 
-The catalog starts empty. After the application starts and runs the Flyway
-migration, load 100 fictional books into the local database from another terminal.
-The script can be rerun without duplicating or overwriting existing books.
-
 ```sh
-docker compose exec -T db psql -U bookshop -d bookshop \
-  -v ON_ERROR_STOP=1 -f - < scripts/seed-books.sql
-
 curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
 ```
 
