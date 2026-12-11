@@ -66,6 +66,31 @@ curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
 range is 1 to 100. Books sort by title, then by ID. A page past the end returns
 an empty `items` array, and invalid pagination parameters return `400 Bad Request`.
 
+### Run the catalog performance test
+
+Start the local app and seed the catalog before running the
+[`performance/books.jmx`](performance/books.jmx) plan. With
+[Apache JMeter 5.6.3](https://jmeter.apache.org/download_jmeter.cgi) on your
+path, run these commands from the project root:
+
+```sh
+mkdir -p target/jmeter
+run_dir=$(mktemp -d target/jmeter/books.XXXXXX)
+jmeter -n -t performance/books.jmx -l "$run_dir/results.jtl" \
+  -j "$run_dir/jmeter.log" -Jjmeter.reportgenerator.temp_dir="$run_dir/temp" \
+  -e -o "$run_dir/report"
+open "$run_dir/report/index.html"
+```
+
+The one-minute run ramps up to 20 readers over 10 seconds. Each reader pauses
+500 ms between requests to `GET /api/v1/books?page=0&size=20`. JMeter records a
+failure when the response is anything other than HTTP 200 or contains fewer or
+more than 20 books.
+
+Check **Error %**, **95th percentile**, and **Throughput** in the HTML report.
+For a quick wiring check, add `-Jthreads=1 -JrampUpSeconds=0 -JdurationSeconds=5`
+to the JMeter command.
+
 ## Accounts API
 
 Use `http://127.0.0.1:8080` for all requests in Postman so it can keep the
