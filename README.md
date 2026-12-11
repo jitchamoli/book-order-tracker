@@ -1,6 +1,13 @@
 # Book Order Tracker
 
-A Spring Boot application for tracking bookstore orders.
+Book Order Tracker is an online bookstore project built with Java 27 and
+Spring Boot. Its goal is to let customers browse books, build a cart, check out,
+and track each order through fulfillment.
+
+The backend currently offers a paginated PostgreSQL book catalog and versioned
+APIs to place and retrieve orders. Orders are currently stored in memory.
+Planned work includes customer accounts, a cart and checkout flow, Kafka-based
+order processing, a web storefront, and JMeter load tests.
 
 ## Run locally
 
