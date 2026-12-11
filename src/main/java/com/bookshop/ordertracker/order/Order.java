@@ -1,4 +1,4 @@
-package com.example.bookordertracker.order;
+package com.bookshop.ordertracker.order;
 
 import java.util.UUID;
 

@@ -1,4 +1,4 @@
-package com.example.bookordertracker.order;
+package com.bookshop.ordertracker.order;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

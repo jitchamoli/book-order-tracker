@@ -1,4 +1,4 @@
-package com.example.bookordertracker;
+package com.bookshop.ordertracker;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
