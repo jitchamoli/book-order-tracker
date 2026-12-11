@@ -1,24 +1,23 @@
-package com.bookshop.ordertracker.order;
+package com.bookshop.ordertracker.order.repository;
 
-import org.springframework.stereotype.Service;
+import com.bookshop.ordertracker.order.domain.Order;
+import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-@Service
-class OrderService {
+@Repository
+public class InMemoryOrderRepository {
 
     private final ConcurrentMap<UUID, Order> orders = new ConcurrentHashMap<>();
 
-    Order place(String productId, int quantity) {
-        var order = new Order(UUID.randomUUID(), productId, quantity, "PENDING");
+    public void save(Order order) {
         orders.put(order.id(), order);
-        return order;
     }
 
-    Optional<Order> find(UUID id) {
+    public Optional<Order> findById(UUID id) {
         return Optional.ofNullable(orders.get(id));
     }
 }
