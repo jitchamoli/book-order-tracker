@@ -10,19 +10,19 @@ import java.util.UUID;
 @Service
 public class OrderService {
 
-    private final InMemoryOrderRepository orders;
+    private final InMemoryOrderRepository orderRepository;
 
-    OrderService(InMemoryOrderRepository orders) {
-        this.orders = orders;
+    OrderService(InMemoryOrderRepository orderRepository) {
+        this.orderRepository = orderRepository;
     }
 
-    public Order place(String productId, int quantity) {
+    public Order placeOrder(String productId, int quantity) {
         var order = new Order(UUID.randomUUID(), productId, quantity, "PENDING");
-        orders.save(order);
+        orderRepository.save(order);
         return order;
     }
 
-    public Optional<Order> find(UUID id) {
-        return orders.findById(id);
+    public Optional<Order> findOrder(UUID id) {
+        return orderRepository.findById(id);
     }
 }

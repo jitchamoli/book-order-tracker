@@ -11,13 +11,13 @@ import java.util.concurrent.ConcurrentMap;
 @Repository
 public class InMemoryOrderRepository {
 
-    private final ConcurrentMap<UUID, Order> orders = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, Order> ordersById = new ConcurrentHashMap<>();
 
     public void save(Order order) {
-        orders.put(order.id(), order);
+        ordersById.put(order.id(), order);
     }
 
     public Optional<Order> findById(UUID id) {
-        return Optional.ofNullable(orders.get(id));
+        return Optional.ofNullable(ordersById.get(id));
     }
 }
