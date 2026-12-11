@@ -4,10 +4,10 @@ Book Order Tracker is an online bookstore project built with Java 27 and
 Spring Boot. Its goal is to let customers browse books, build a cart, check out,
 and track each order through fulfillment.
 
-The backend currently offers a paginated PostgreSQL book catalog and versioned
-APIs to place and retrieve orders. Orders are currently stored in memory.
-Planned work includes customer accounts, a cart and checkout flow, Kafka-based
-order processing, a web storefront, and JMeter load tests.
+The backend currently offers a paginated PostgreSQL book catalog, customer
+registration and sign-in, and versioned APIs to place and retrieve orders.
+Orders are currently stored in memory. Planned work includes a customer cart,
+checkout, Kafka-based order processing, a web storefront, and JMeter load tests.
 
 ## Run locally
 
@@ -59,7 +59,31 @@ curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
 range is 1 to 100. Books sort by title, then by ID. A page past the end returns
 an empty `items` array, and invalid pagination parameters return `400 Bad Request`.
 
+## Accounts API
+
+Use `http://127.0.0.1:8080` for all requests in Postman so it can keep the
+session cookie for the same host.
+
+1. Send `GET /api/v1/auth/csrf`. For the next POST, use the response's
+   `headerName` as the header name and `token` as its value.
+2. Send `POST /api/v1/auth/register` with a JSON body such as
+   `{"email":"reader@example.test","password":"a local test passphrase"}`.
+   Passwords must be 15 to 128 characters. The response is `204 No Content`
+   for both a new signup and an existing email.
+3. Send `POST /api/v1/auth/login` with an **x-www-form-urlencoded** body
+   containing `email` and `password`, and the CSRF header from step 1.
+   Success returns `204 No Content`. Invalid credentials return `401 Unauthorized`.
+4. Send `GET /api/v1/auth/me` to read the signed-in account. It returns
+   `id`, `email`, and `createdAt`.
+5. Fetch a fresh CSRF token after sign-in. Send it with
+   `POST /api/v1/auth/logout` to end the session.
+
+Passwords are stored as salted Argon2id hashes. The local profile permits an
+HTTP session cookie for localhost. Use HTTPS for deployments.
+
 ## Orders API
+
+These demo endpoints are public until checkout and customer ownership are added.
 
 ```sh
 curl -i http://localhost:8080/api/v1/orders \
