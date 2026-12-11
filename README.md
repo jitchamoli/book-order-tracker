@@ -8,19 +8,20 @@ Use JDK 27 and Docker Compose. The Maven Wrapper provides Maven.
 
 ```sh
 docker compose up -d --wait db
-SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
+./mvnw spring-boot:run
 ```
 
-The `local` profile binds the app to `127.0.0.1:8080` and connects to the
-PostgreSQL container on port 5432. Flyway creates the catalog schema at startup.
+When no explicit profile is set, Spring Boot uses `local`. It binds the app to
+`127.0.0.1:8080` and connects to the PostgreSQL container on port 5432. Flyway
+creates the catalog schema at startup.
 
 Run the tests with `./mvnw test`. The Spring integration tests activate the
 `test` profile automatically. It uses an ephemeral port when an embedded server
 is started.
 
 In your IDE, import the project from `pom.xml` and select JDK 27 for the
-project and Maven runner. In the run configuration for
-`BookOrderTrackerApplication`, set `SPRING_PROFILES_ACTIVE=local`.
+project and Maven runner. Run `BookOrderTrackerApplication` after PostgreSQL
+is ready.
 Use the Maven `test` goal from the IDE to run the suite with the Mockito agent.
 
 ### Seed the local catalog
