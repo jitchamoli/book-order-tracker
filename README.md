@@ -28,18 +28,15 @@ Use the Maven `test` goal from the IDE to run the suite with the Mockito agent.
 The URL includes the major API version. Compatible additions stay in `v1`.
 Breaking contract changes use a new major version.
 
-The catalog starts empty. To add sample entries after the application starts,
-run this in another terminal:
+The catalog starts empty. After the application starts and runs the Flyway
+migration, load 100 fictional books into the local database from another terminal.
+The script can be rerun without duplicating or overwriting existing books.
 
 ```sh
-docker compose exec -T db psql -U bookshop -d bookshop <<'SQL'
-INSERT INTO books (isbn, title, author, price, currency) VALUES
-    ('9780000000002', 'Java Basics', 'Sam Lee', 19.99, 'USD'),
-    ('9780000000019', 'Kafka Basics', 'Alex Chen', 24.50, 'USD')
-ON CONFLICT (isbn) DO NOTHING;
-SQL
+docker compose exec -T db psql -U bookshop -d bookshop \
+  -v ON_ERROR_STOP=1 -f - < scripts/seed-books.sql
 
-curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=1'
+curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
 ```
 
 `GET /api/v1/books` returns `items`, `page`, `size`, `totalElements`, and
