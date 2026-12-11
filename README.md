@@ -7,15 +7,18 @@ A Spring Boot application for tracking bookstore orders.
 Use JDK 27. The Maven Wrapper provides Maven.
 
 ```sh
-./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
-The app listens on port 8080.
+The `local` profile binds the app to `127.0.0.1:8080`.
 
-Run the tests with `./mvnw test`.
+Run the tests with `./mvnw test`. The Spring integration tests activate the
+`test` profile automatically. It uses an ephemeral port when an embedded server
+is started.
 
 In your IDE, import the project from `pom.xml` and select JDK 27 for the
-project and Maven runner. Run `BookOrderTrackerApplication` to start the app.
+project and Maven runner. In the run configuration for
+`BookOrderTrackerApplication`, set `SPRING_PROFILES_ACTIVE=local`.
 Use the Maven `test` goal from the IDE to run the suite with the Mockito agent.
 
 ## Orders API
