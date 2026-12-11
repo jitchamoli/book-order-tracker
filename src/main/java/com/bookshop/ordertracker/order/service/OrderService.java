@@ -1,6 +1,7 @@
 package com.bookshop.ordertracker.order.service;
 
 import com.bookshop.ordertracker.order.domain.Order;
+import com.bookshop.ordertracker.order.domain.OrderStatus;
 import com.bookshop.ordertracker.order.repository.InMemoryOrderRepository;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +18,7 @@ public class OrderService {
     }
 
     public Order placeOrder(String productId, int quantity) {
-        var order = new Order(UUID.randomUUID(), productId, quantity, "PENDING");
+        var order = new Order(UUID.randomUUID(), productId, quantity, OrderStatus.PENDING);
         orderRepository.save(order);
         return order;
     }

@@ -46,7 +46,7 @@ class OrderController {
 
     record OrderResponse(UUID id, String productId, int quantity, String status) {
         static OrderResponse from(Order order) {
-            return new OrderResponse(order.id(), order.productId(), order.quantity(), order.status());
+            return new OrderResponse(order.id(), order.productId(), order.quantity(), order.status().name());
         }
     }
 }
