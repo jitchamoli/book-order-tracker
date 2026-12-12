@@ -7,6 +7,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,8 +37,35 @@ class BookControllerTest {
     private MockMvc mvc;
 
     @BeforeEach
-    void setUp(@Autowired WebApplicationContext context) {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+    void setUp(@Autowired WebApplicationContext context, @Autowired FilterChainProxy securityFilters) {
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(securityFilters).build();
+    }
+
+    @Test
+    void returnsPublicBookDetails(@Autowired JdbcClient jdbcClient) throws Exception {
+        long bookId = jdbcClient.sql("SELECT id FROM books WHERE isbn = :isbn")
+                .param("isbn", "9780000000002")
+                .query(Long.class)
+                .single();
+        mvc.perform(get(BOOKS + "/{id}", bookId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(bookId))
+                .andExpect(jsonPath("$.isbn").value("9780000000002"))
+                .andExpect(jsonPath("$.title").value("Kafka Basics"))
+                .andExpect(jsonPath("$.author").value("Alex Chen"))
+                .andExpect(jsonPath("$.price").value(24.50))
+                .andExpect(jsonPath("$.currency").value("USD"));
+    }
+
+    @Test
+    void returnsNotFoundForAnUnknownBook() throws Exception {
+        mvc.perform(get(BOOKS + "/{id}", Long.MAX_VALUE)).andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "not-an-id"})
+    void rejectsInvalidBookIds(String id) throws Exception {
+        mvc.perform(get(BOOKS + "/{id}", id)).andExpect(status().isBadRequest());
     }
 
     @Test

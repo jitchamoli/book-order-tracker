@@ -66,6 +66,32 @@ paths:
         '400':
           description: The page or size is invalid.
 
+  /api/v1/books/{id}:
+    get:
+      tags: [Books]
+      operationId: getBook
+      summary: Get a book
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Book ID from the catalog.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: The requested book.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '400':
+          description: The book ID is invalid.
+        '404':
+          description: No book exists for the given ID.
+
   /api/v1/auth/csrf:
     get:
       tags: [Accounts]

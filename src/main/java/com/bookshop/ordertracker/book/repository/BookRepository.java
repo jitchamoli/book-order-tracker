@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class BookRepository {
@@ -13,6 +14,13 @@ public class BookRepository {
 
     BookRepository(JdbcClient jdbcClient) {
         this.jdbcClient = jdbcClient;
+    }
+
+    public Optional<Book> findById(long id) {
+        return jdbcClient.sql("SELECT id, isbn, title, author, price, currency FROM books WHERE id = :id")
+                .param("id", id)
+                .query(Book.class)
+                .optional();
     }
 
     public List<Book> findPage(long offset, int size) {

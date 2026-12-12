@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class BookCatalogService {
@@ -15,6 +16,10 @@ public class BookCatalogService {
 
     BookCatalogService(BookRepository bookRepository) {
         this.bookRepository = bookRepository;
+    }
+
+    public Optional<Book> findBook(long id) {
+        return bookRepository.findById(id);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

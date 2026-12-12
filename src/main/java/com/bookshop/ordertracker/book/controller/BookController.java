@@ -4,7 +4,10 @@ import com.bookshop.ordertracker.book.domain.Book;
 import com.bookshop.ordertracker.book.service.BookCatalogService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,6 +23,11 @@ class BookController {
 
     BookController(BookCatalogService bookCatalogService) {
         this.bookCatalogService = bookCatalogService;
+    }
+
+    @GetMapping("/{id}")
+    ResponseEntity<BookResponse> getBook(@PathVariable @Positive long id) {
+        return ResponseEntity.of(bookCatalogService.findBook(id).map(BookResponse::from));
     }
 
     @GetMapping

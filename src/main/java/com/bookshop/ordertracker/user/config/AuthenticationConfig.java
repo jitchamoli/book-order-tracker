@@ -30,8 +30,8 @@ class AuthenticationConfig {
         return http
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, AUTH + "/csrf", "/api/v1/books", ORDERS + "/{id}").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/api/v1/books", ORDERS + "/{id}").permitAll()
+                        .requestMatchers(HttpMethod.GET, AUTH + "/csrf", "/api/v1/books", "/api/v1/books/{id}", ORDERS + "/{id}").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/books", "/api/v1/books/{id}", ORDERS + "/{id}").permitAll()
                         .requestMatchers(HttpMethod.POST, AUTH + "/register", AUTH + "/login").permitAll()
                         .requestMatchers(publicOrderSubmission).permitAll()
                         .anyRequest().authenticated())

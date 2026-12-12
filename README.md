@@ -66,6 +66,9 @@ curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
 range is 1 to 100. Books sort by title, then by ID. A page past the end returns
 an empty `items` array, and invalid pagination parameters return `400 Bad Request`.
 
+Use `GET /api/v1/books/{id}` to fetch a book by its catalog ID. An unknown ID
+returns `404 Not Found`.
+
 ### Run the catalog performance test
 
 Start the local app and seed the catalog before running the
