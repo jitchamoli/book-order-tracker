@@ -65,4 +65,10 @@ public class CartRepository {
                 .param("bookId", bookId)
                 .update();
     }
+
+    public void clear(UUID accountId) {
+        jdbcClient.sql("DELETE FROM cart_items WHERE account_id = :accountId")
+                .param("accountId", accountId)
+                .update();
+    }
 }

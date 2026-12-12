@@ -3,9 +3,8 @@ info:
   title: Book Order Tracker API
   version: 1.0.0
   description: |
-    Browse the book catalog, manage a customer session, and track demo orders.
-    Catalog reads are public. Demo orders remain public and in memory until
-    checkout and customer ownership are added.
+    Browse the public book catalog, manage a customer cart, and track orders.
+    Cart and order endpoints require a customer session.
   license:
     name: MIT
     identifier: MIT
@@ -20,7 +19,7 @@ tags:
   - name: Cart
     description: Manage the signed-in customer's cart.
   - name: Orders
-    description: Submit and retrieve demo orders.
+    description: Check out a cart and track customer orders.
 
 paths:
   /api/v1/books:
@@ -306,21 +305,26 @@ paths:
         '403':
           $ref: '#/components/responses/CsrfRejected'
 
-  /api/v1/orders:
+  /api/v1/checkout:
     post:
       tags: [Orders]
-      operationId: placeOrder
-      summary: Place a demo order
-      description: Accepts one product ID and quantity. The order starts in PENDING status.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OrderRequest'
-            example:
-              productId: BOOK-002
-              quantity: 2
+      operationId: checkout
+      summary: Check out the signed-in customer's cart
+      description: |
+        Saves a pending order at the current catalog prices and clears the cart
+        in one transaction. A retry with the same key returns the same order,
+        even if the customer has since added new items to their cart.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Generate a new UUID for each checkout and reuse it for retries.
+          schema:
+            type: string
+            format: uuid
       responses:
         '202':
           description: Order accepted. Use the Location path to retrieve it.
@@ -336,15 +340,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/Order'
         '400':
-          description: The request body, product ID, or quantity is invalid.
-        '415':
-          description: Order submission expects a JSON request body.
+          description: The idempotency key is missing or invalid.
+        '401':
+          description: Sign-in is required.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+        '409':
+          description: The cart is empty.
+
+  /api/v1/orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: List the signed-in customer's orders
+      description: Returns order summaries sorted by creation time and then ID, newest first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: A page of order summaries and counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '400':
+          description: The page or size is invalid.
+        '401':
+          description: Sign-in is required.
 
   /api/v1/orders/{id}:
     get:
       tags: [Orders]
       operationId: getOrder
-      summary: Get a demo order
+      summary: Get one of the signed-in customer's orders
+      security:
+        - sessionCookie: []
       parameters:
         - name: id
           in: path
@@ -362,13 +406,21 @@ paths:
                 $ref: '#/components/schemas/Order'
               example:
                 id: 05ebb3aa-983d-4005-9b76-b65c6235a586
-                productId: BOOK-002
-                quantity: 2
                 status: PENDING
+                createdAt: '2026-12-13T06:00:00Z'
+                items:
+                  - bookId: 10
+                    isbn: '9780001000094'
+                    title: A Field Guide to Astronomy
+                    quantity: 2
+                    unitPrice: 27.99
+                    currency: USD
         '400':
           description: The order ID is malformed.
+        '401':
+          description: Sign-in is required.
         '404':
-          description: No order exists for the given ID.
+          description: The customer has no order with the given ID.
 
 components:
   securitySchemes:
@@ -487,30 +539,51 @@ components:
         createdAt:
           type: string
           format: date-time
-    OrderRequest:
+    OrderSummary:
       type: object
-      required: [productId, quantity]
-      properties:
-        productId:
-          type: string
-          description: Nonblank product ID.
-        quantity:
-          type: integer
-          format: int32
-          minimum: 1
-    Order:
-      type: object
-      required: [id, productId, quantity, status]
+      required: [id, status, createdAt]
       properties:
         id:
           type: string
           format: uuid
-        productId:
-          type: string
-        quantity:
-          type: integer
-          format: int32
-          minimum: 1
         status:
           type: string
           example: PENDING
+        createdAt:
+          type: string
+          format: date-time
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              minItems: 1
+              description: Book details and unit prices captured at checkout.
+              items:
+                $ref: '#/components/schemas/CartItem'
+    OrderPage:
+      type: object
+      required: [items, page, size, totalElements, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int64
+          minimum: 0

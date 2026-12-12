@@ -5,9 +5,11 @@ import com.bookshop.ordertracker.cart.domain.CartItem;
 import com.bookshop.ordertracker.cart.repository.CartRepository;
 import com.bookshop.ordertracker.user.service.UserAccountService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class CartService {
@@ -48,6 +50,16 @@ public class CartService {
     @Transactional
     public void removeItem(String email, long bookId) {
         cartRepository.delete(accountService.lockAccountId(email), bookId);
+    }
+
+    // Checkout holds the account lock and owns the transaction that commits this change.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<CartItem> takeItemsForCheckout(UUID accountId) {
+        var items = cartRepository.findItems(accountId);
+        if (!items.isEmpty()) {
+            cartRepository.clear(accountId);
+        }
+        return items;
     }
 
     public enum UpdateResult {

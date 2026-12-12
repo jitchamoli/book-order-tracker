@@ -4,10 +4,9 @@ Book Order Tracker is an online bookstore project built with Java 27 and
 Spring Boot. Its goal is to let customers browse books, build a cart, check out,
 and track each order through fulfillment.
 
-The backend currently offers a paginated PostgreSQL book catalog, customer
-registration and sign-in, and versioned APIs to place and retrieve orders.
-Orders are currently stored in memory. Planned work includes a customer cart,
-checkout, Kafka-based order processing, a web storefront, and JMeter load tests.
+The backend offers a paginated PostgreSQL book catalog, customer registration
+and sign-in, and versioned APIs for carts, checkout, and order history. Kafka
+processing and a web storefront are planned.
 
 ## Run locally
 
@@ -47,7 +46,7 @@ safely because it skips existing ISBNs.
 
 ## API reference
 
-The [OpenAPI spec](docs/openapi.yaml) documents the books, accounts, and orders
+The [OpenAPI spec](docs/openapi.yaml) documents the books, accounts, cart, and orders
 endpoints. In Postman, choose **Import**, select `docs/openapi.yaml`, and import
 it as a collection. For signup and sign-in, follow the CSRF and session-cookie
 steps in the Accounts API section.
@@ -128,17 +127,15 @@ A cart supports up to 100 distinct books and 1 to 99 copies of each book.
 
 ## Orders API
 
-These demo endpoints are public until checkout and customer ownership are added.
+Use `POST /api/v1/checkout` after adding books to your cart. Send the session
+cookie, CSRF header, and a new UUID in the `Idempotency-Key` header. Checkout
+saves the order and its unit prices in PostgreSQL, clears the cart, and returns
+`202 Accepted` with a `Location` header. Retrying with the same key returns
+the original order. Checking out an empty cart with a new key returns `409 Conflict`.
 
-```sh
-curl -i http://localhost:8080/api/v1/orders \
-  -H 'Content-Type: application/json' \
-  -d '{"productId":"BOOK-002","quantity":2}'
-```
+Use `GET /api/v1/orders?page=0&size=20` for your order history, newest first.
+Use `GET /api/v1/orders/{id}` for a single order and its items. Both routes
+require sign-in, and only the order's owner can retrieve its details.
 
-The response is `202 Accepted` with the order ID, product ID, quantity, and
-`PENDING` status. Send a GET request to the path in the `Location` header to
-retrieve the order. Invalid input returns `400 Bad Request`. A valid UUID that
-doesn't identify an order returns `404 Not Found`.
-
-Orders are stored in memory and cleared when the app restarts.
+Checkout replaces the original demo `POST /api/v1/orders` route. New orders
+stay `PENDING` until Kafka-based processing is added.

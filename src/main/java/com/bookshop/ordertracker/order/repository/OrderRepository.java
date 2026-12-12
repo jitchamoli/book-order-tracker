@@ -1,0 +1,109 @@
+package com.bookshop.ordertracker.order.repository;
+
+import com.bookshop.ordertracker.order.domain.Order;
+import com.bookshop.ordertracker.order.domain.OrderStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class OrderRepository {
+
+    private final JdbcClient jdbcClient;
+    private final NamedParameterJdbcTemplate jdbcTemplate;
+
+    OrderRepository(JdbcClient jdbcClient, NamedParameterJdbcTemplate jdbcTemplate) {
+        this.jdbcClient = jdbcClient;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public void insert(UUID orderId, UUID accountId, UUID key, List<Order.Item> items) {
+        jdbcClient.sql("""
+                        INSERT INTO customer_orders (id, account_id, idempotency_key, status)
+                        VALUES (:id, :accountId, :key, :status)
+                        """)
+                .param("id", orderId)
+                .param("accountId", accountId)
+                .param("key", key)
+                .param("status", OrderStatus.PENDING.name())
+                .update();
+
+        var parameters = items.stream()
+                .map(item -> new MapSqlParameterSource()
+                        .addValue("orderId", orderId)
+                        .addValue("bookId", item.bookId())
+                        .addValue("isbn", item.isbn())
+                        .addValue("title", item.title())
+                        .addValue("unitPrice", item.unitPrice())
+                        .addValue("currency", item.currency())
+                        .addValue("quantity", item.quantity()))
+                .toArray(SqlParameterSource[]::new);
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO order_items (order_id, book_id, isbn, title, unit_price, currency, quantity)
+                VALUES (:orderId, :bookId, :isbn, :title, :unitPrice, :currency, :quantity)
+                """, parameters);
+    }
+
+    public Optional<Order.Summary> findByKey(UUID accountId, UUID key) {
+        return jdbcClient.sql("""
+                        SELECT id, status, created_at FROM customer_orders
+                        WHERE account_id = :accountId AND idempotency_key = :key
+                        """)
+                .param("accountId", accountId)
+                .param("key", key)
+                .query(Order.Summary.class)
+                .optional();
+    }
+
+    public Optional<Order.Summary> findById(UUID accountId, UUID orderId) {
+        return jdbcClient.sql("""
+                        SELECT id, status, created_at FROM customer_orders
+                        WHERE account_id = :accountId AND id = :orderId
+                        """)
+                .param("accountId", accountId)
+                .param("orderId", orderId)
+                .query(Order.Summary.class)
+                .optional();
+    }
+
+    public List<Order.Item> findItems(UUID accountId, UUID orderId) {
+        return jdbcClient.sql("""
+                        SELECT i.book_id, i.isbn, i.title, i.unit_price, i.currency, i.quantity
+                        FROM order_items i
+                        JOIN customer_orders o ON o.id = i.order_id
+                        WHERE o.account_id = :accountId AND o.id = :orderId
+                        ORDER BY i.book_id
+                        """)
+                .param("accountId", accountId)
+                .param("orderId", orderId)
+                .query(Order.Item.class)
+                .list();
+    }
+
+    public List<Order.Summary> findPage(UUID accountId, long offset, int size) {
+        return jdbcClient.sql("""
+                        SELECT id, status, created_at FROM customer_orders
+                        WHERE account_id = :accountId
+                        ORDER BY created_at DESC, id DESC
+                        LIMIT :size OFFSET :offset
+                        """)
+                .param("accountId", accountId)
+                .param("size", size)
+                .param("offset", offset)
+                .query(Order.Summary.class)
+                .list();
+    }
+
+    public long count(UUID accountId) {
+        return jdbcClient.sql("SELECT COUNT(*) FROM customer_orders WHERE account_id = :accountId")
+                .param("accountId", accountId)
+                .query(Long.class)
+                .single();
+    }
+}

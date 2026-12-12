@@ -99,19 +99,6 @@ class AuthControllerTest {
         mvc.perform(get("/api/v1/books")).andExpect(status().isOk());
     }
 
-    @Test
-    void keepsTheExistingOrderApiAvailable() throws Exception {
-        var response = mvc.perform(post("/api/v1/orders")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"productId":"BOOK-002","quantity":1}
-                                """))
-                .andExpect(status().isAccepted())
-                .andReturn()
-                .getResponse();
-        mvc.perform(get(response.getHeader("Location"))).andExpect(status().isOk());
-    }
-
     private ResultActions sendWithCsrf(MockHttpServletRequestBuilder request, MockHttpSession session) throws Exception {
         var tokenRequest = get(AUTH + "/csrf");
         if (session != null) {

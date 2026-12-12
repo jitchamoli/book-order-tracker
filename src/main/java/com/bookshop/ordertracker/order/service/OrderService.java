@@ -1,29 +1,73 @@
 package com.bookshop.ordertracker.order.service;
 
+import com.bookshop.ordertracker.cart.service.CartService;
 import com.bookshop.ordertracker.order.domain.Order;
-import com.bookshop.ordertracker.order.domain.OrderStatus;
-import com.bookshop.ordertracker.order.repository.InMemoryOrderRepository;
+import com.bookshop.ordertracker.order.repository.OrderRepository;
+import com.bookshop.ordertracker.user.service.UserAccountService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class OrderService {
 
-    private final InMemoryOrderRepository orderRepository;
+    private final OrderRepository orderRepository;
+    private final CartService cartService;
+    private final UserAccountService accountService;
 
-    OrderService(InMemoryOrderRepository orderRepository) {
+    OrderService(OrderRepository orderRepository, CartService cartService, UserAccountService accountService) {
         this.orderRepository = orderRepository;
+        this.cartService = cartService;
+        this.accountService = accountService;
     }
 
-    public Order placeOrder(String productId, int quantity) {
-        var order = new Order(UUID.randomUUID(), productId, quantity, OrderStatus.PENDING);
-        orderRepository.save(order);
-        return order;
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Optional<Order> checkout(String email, UUID idempotencyKey) {
+        var accountId = accountService.lockAccountId(email);
+        // Check the key before reading the cart, which may now contain a new purchase.
+        var previousOrder = orderRepository.findByKey(accountId, idempotencyKey);
+        if (previousOrder.isPresent()) {
+            return previousOrder.map(summary -> orderWithItems(accountId, summary));
+        }
+
+        var cartItems = cartService.takeItemsForCheckout(accountId);
+        if (cartItems.isEmpty()) {
+            return Optional.empty();
+        }
+        var items = cartItems.stream()
+                .map(item -> new Order.Item(item.bookId(), item.isbn(), item.title(),
+                        item.unitPrice(), item.currency(), item.quantity()))
+                .toList();
+        var orderId = UUID.randomUUID();
+        orderRepository.insert(orderId, accountId, idempotencyKey, items);
+        var summary = orderRepository.findById(accountId, orderId).orElseThrow();
+        return Optional.of(new Order(summary.id(), summary.status(), summary.createdAt(), items));
     }
 
-    public Optional<Order> findOrder(UUID id) {
-        return orderRepository.findById(id);
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Optional<Order> findOrder(String email, UUID orderId) {
+        var accountId = accountService.requireAccountId(email);
+        return orderRepository.findById(accountId, orderId)
+                .map(summary -> orderWithItems(accountId, summary));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public OrderPage listOrders(String email, int page, int size) {
+        var accountId = accountService.requireAccountId(email);
+        var orders = orderRepository.findPage(accountId, (long) page * size, size);
+        long totalElements = orderRepository.count(accountId);
+        return new OrderPage(orders, page, size, totalElements, Math.ceilDiv(totalElements, size));
+    }
+
+    private Order orderWithItems(UUID accountId, Order.Summary summary) {
+        return new Order(summary.id(), summary.status(), summary.createdAt(),
+                orderRepository.findItems(accountId, summary.id()));
+    }
+
+    public record OrderPage(List<Order.Summary> items, int page, int size, long totalElements, long totalPages) {
     }
 }

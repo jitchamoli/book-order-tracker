@@ -13,24 +13,33 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-public record CustomerSession(MockMvc mvc, MockHttpSession session) {
+public record CustomerSession(MockMvc mvc, MockHttpSession session, String email) {
+
+    private static final String PASSWORD = "a long test passphrase";
 
     public static CustomerSession signIn(MockMvc mvc) throws Exception {
         String email = UUID.randomUUID() + "@example.test";
-        String password = "a long test passphrase";
         var csrf = csrf(mvc, null);
         mvc.perform(csrf.apply(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"%s","password":"%s"}
-                                """.formatted(email, password))))
+                                """.formatted(email, PASSWORD))))
                 .andExpect(status().isNoContent());
+        return login(mvc, email, csrf);
+    }
+
+    public static CustomerSession signIn(MockMvc mvc, String email) throws Exception {
+        return login(mvc, email, csrf(mvc, null));
+    }
+
+    private static CustomerSession login(MockMvc mvc, String email, Csrf csrf) throws Exception {
         var login = mvc.perform(csrf.apply(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("email", email)
-                        .param("password", password)))
+                        .param("password", PASSWORD)))
                 .andExpect(status().isNoContent())
                 .andReturn();
-        return new CustomerSession(mvc, (MockHttpSession) login.getRequest().getSession(false));
+        return new CustomerSession(mvc, (MockHttpSession) login.getRequest().getSession(false), email);
     }
 
     public ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
