@@ -41,4 +41,11 @@ public class UserAccountRepository {
                 .query(UserAccount.class)
                 .optional();
     }
+
+    public Optional<UUID> lockIdByEmail(String email) {
+        return jdbcClient.sql("SELECT id FROM user_accounts WHERE email = :email FOR UPDATE")
+                .param("email", email)
+                .query(UUID.class)
+                .optional();
+    }
 }

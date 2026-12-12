@@ -116,6 +116,16 @@ session cookie for the same host.
 Passwords are stored as salted Argon2id hashes. The local profile permits an
 HTTP session cookie for localhost. Use HTTPS for deployments.
 
+## Cart API
+
+Sign in first and keep the session cookie. Use `GET /api/v1/cart` to see your
+cart and the current catalog prices. Use `PUT /api/v1/cart/items/{bookId}`
+with `{"quantity":2}` to add a book or set its quantity. Use
+`DELETE /api/v1/cart/items/{bookId}` to remove it. Send the CSRF header with
+both write requests.
+
+A cart supports up to 100 distinct books and 1 to 99 copies of each book.
+
 ## Orders API
 
 These demo endpoints are public until checkout and customer ownership are added.

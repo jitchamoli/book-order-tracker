@@ -8,6 +8,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -31,6 +33,17 @@ public class UserAccountService implements UserDetailsService {
 
     public Optional<UserAccount> findAccount(String email) {
         return accountRepository.findByEmail(email);
+    }
+
+    public UUID requireAccountId(String email) {
+        return findAccount(email).map(UserAccount::id)
+                .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID lockAccountId(String email) {
+        return accountRepository.lockIdByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
     }
 
     @Override

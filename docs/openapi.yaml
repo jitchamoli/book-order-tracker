@@ -17,6 +17,8 @@ tags:
     description: Browse the catalog.
   - name: Accounts
     description: Register and manage a customer session.
+  - name: Cart
+    description: Manage the signed-in customer's cart.
   - name: Orders
     description: Submit and retrieve demo orders.
 
@@ -219,6 +221,91 @@ paths:
         '403':
           $ref: '#/components/responses/CsrfRejected'
 
+  /api/v1/cart:
+    get:
+      tags: [Cart]
+      operationId: getCart
+      summary: Get the signed-in customer's cart
+      description: Book prices reflect the current catalog. An empty cart returns an empty items array.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The customer's cart.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CartItem'
+        '401':
+          description: Sign-in is required.
+
+  /api/v1/cart/items/{bookId}:
+    parameters:
+      - name: bookId
+        in: path
+        required: true
+        description: Book ID from the catalog.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    put:
+      tags: [Cart]
+      operationId: setCartItemQuantity
+      summary: Add a book or replace its quantity in the cart
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 99
+            example:
+              quantity: 2
+      responses:
+        '204':
+          description: The cart item was saved.
+        '400':
+          description: The book ID or quantity is invalid.
+        '401':
+          description: Sign-in is required.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+        '404':
+          description: No book exists for the given ID.
+        '409':
+          description: The cart already contains 100 distinct books.
+    delete:
+      tags: [Cart]
+      operationId: removeCartItem
+      summary: Remove a book from the cart
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        '204':
+          description: The book is absent from the cart.
+        '400':
+          description: The book ID is invalid.
+        '401':
+          description: Sign-in is required.
+        '403':
+          $ref: '#/components/responses/CsrfRejected'
+
   /api/v1/orders:
     post:
       tags: [Orders]
@@ -353,6 +440,26 @@ components:
         token:
           type: string
           description: Token for requests in the current session.
+    CartItem:
+      type: object
+      required: [bookId, isbn, title, unitPrice, currency, quantity]
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        isbn:
+          type: string
+        title:
+          type: string
+        unitPrice:
+          type: number
+          minimum: 0
+        currency:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
     RegistrationRequest:
       type: object
       required: [email, password]
