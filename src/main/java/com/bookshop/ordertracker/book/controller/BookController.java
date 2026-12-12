@@ -25,11 +25,13 @@ class BookController {
         this.bookCatalogService = bookCatalogService;
     }
 
+    // Use the same catalog fields and price as the list endpoint.
     @GetMapping("/{id}")
     ResponseEntity<BookResponse> getBook(@PathVariable @Positive long id) {
         return ResponseEntity.of(bookCatalogService.findBook(id).map(BookResponse::from));
     }
 
+    // Return zero-based pages with totals from the same database snapshot.
     @GetMapping
     BookPageResponse listBooks(
             @RequestParam(defaultValue = "0") @Min(0) int page,

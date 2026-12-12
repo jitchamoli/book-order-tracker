@@ -35,6 +35,7 @@ class AuthenticationConfig {
                 .requestCache(cache -> cache.disable())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // Let Spring verify credentials and rotate the session ID on sign-in.
                 .formLogin(login -> login
                         .loginPage(AUTH + "/login")
                         .loginProcessingUrl(AUTH + "/login")
@@ -43,6 +44,7 @@ class AuthenticationConfig {
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT))
                         .failureHandler((request, response, exception) ->
                                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
+                // Spring invalidates the session before responding to logout.
                 .logout(logout -> logout
                         .logoutUrl(AUTH + "/logout")
                         .deleteCookies("JSESSIONID")

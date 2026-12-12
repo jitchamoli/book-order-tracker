@@ -29,11 +29,13 @@ class AuthController {
         this.accountService = accountService;
     }
 
+    // Reading the token initializes the session used for the next write request.
     @GetMapping("/csrf")
     CsrfResponse csrf(CsrfToken token) {
         return new CsrfResponse(token.getHeaderName(), token.getToken());
     }
 
+    // New and existing email addresses receive the same signup response.
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void register(@Valid @RequestBody RegistrationRequest request) {
@@ -45,6 +47,7 @@ class AuthController {
         accountService.register(request.email(), password);
     }
 
+    // Resolve the account from the signed-in session.
     @GetMapping("/me")
     ResponseEntity<UserAccount> me(Principal principal) {
         return ResponseEntity.of(accountService.findAccount(principal.getName()));
