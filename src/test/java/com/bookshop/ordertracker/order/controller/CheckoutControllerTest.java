@@ -1,6 +1,7 @@
 package com.bookshop.ordertracker.order.controller;
 
 import com.bookshop.ordertracker.support.CustomerSession;
+import com.bookshop.ordertracker.order.service.OrderProcessingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.util.UUID;
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -38,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                ('9780000000040', 'Second Checkout Book', 'Maya Chen', 15.50, 'USD')
         ON CONFLICT DO NOTHING;
         UPDATE books SET price = 19.99 WHERE isbn = '9780000000033';
+        DELETE FROM book_inventory;
         """)
 class CheckoutControllerTest {
 
@@ -177,6 +180,50 @@ class CheckoutControllerTest {
                                 {"quantity":2}
                                 """))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void processesCompetingOrdersAndIgnoresRedelivery(@Autowired JdbcClient jdbc,
+                                                     @Autowired OrderProcessingService processor) throws Exception {
+        jdbc.sql("INSERT INTO book_inventory VALUES (:id, 5)").param("id", bookId).update();
+        var customer = CustomerSession.signIn(mvc);
+        var orderIds = new ArrayList<UUID>();
+        for (int i = 0; i < 20; i++) {
+            customer.write(put(CART + "/items/{bookId}", bookId).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"quantity\":1}")).andExpect(status().isNoContent());
+            String location = placeOrder(customer, UUID.randomUUID());
+            orderIds.add(UUID.fromString(location.substring(ORDERS.length() + 1)));
+        }
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var attempts = orderIds.stream().map(id -> executor.submit(() -> processor.process(id))).toList();
+            for (var attempt : attempts) {
+                attempt.get(10, TimeUnit.SECONDS);
+            }
+        }
+        for (var id : orderIds) {
+            processor.process(id);
+        }
+        var outcomes = jdbc.sql("SELECT status FROM customer_orders WHERE id IN (:ids)")
+                .param("ids", orderIds).query(String.class).list();
+        assertThat(outcomes).containsOnly("CONFIRMED", "REJECTED");
+        assertThat(outcomes.stream().filter("CONFIRMED"::equals).count()).isEqualTo(5);
+        assertThat(outcomes.stream().filter("REJECTED"::equals).count()).isEqualTo(15);
+        assertThat(jdbc.sql("SELECT available_quantity FROM book_inventory WHERE book_id = :id")
+                .param("id", bookId).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void rejectsAnIncompleteOrderWithoutDeductingOtherItems(@Autowired JdbcClient jdbc,
+                                                            @Autowired OrderProcessingService processor) throws Exception {
+        jdbc.sql("INSERT INTO book_inventory VALUES (:id, 5)").param("id", bookId).update();
+        var customer = CustomerSession.signIn(mvc);
+        addBook(customer, bookId);
+        addBook(customer, secondBookId);
+        String location = placeOrder(customer, UUID.randomUUID());
+        processor.process(UUID.fromString(location.substring(ORDERS.length() + 1)));
+        customer.perform(get(location)).andExpect(jsonPath("$.status").value("REJECTED"));
+        assertThat(jdbc.sql("SELECT available_quantity FROM book_inventory WHERE book_id = :id")
+                .param("id", bookId).query(Integer.class).single()).isEqualTo(5);
     }
 
     private static String placeOrder(CustomerSession customer, UUID key) throws Exception {

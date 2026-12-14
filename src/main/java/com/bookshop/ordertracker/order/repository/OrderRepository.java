@@ -106,4 +106,24 @@ public class OrderRepository {
                 .query(Long.class)
                 .single();
     }
+
+    public Optional<OrderStatus> lockStatus(UUID orderId) {
+        return jdbcClient.sql("SELECT status FROM customer_orders WHERE id = :id FOR UPDATE")
+                .param("id", orderId).query(String.class).optional().map(OrderStatus::valueOf);
+    }
+
+    public List<StockRequest> findStockRequests(UUID orderId) {
+        return jdbcClient.sql("""
+                        SELECT book_id, quantity FROM order_items WHERE order_id = :id ORDER BY book_id
+                        """)
+                .param("id", orderId).query(StockRequest.class).list();
+    }
+
+    public void updateStatus(UUID orderId, OrderStatus status) {
+        jdbcClient.sql("UPDATE customer_orders SET status = :status WHERE id = :id")
+                .param("id", orderId).param("status", status.name()).update();
+    }
+
+    public record StockRequest(long bookId, int quantity) {
+    }
 }
