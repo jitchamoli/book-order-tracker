@@ -91,7 +91,7 @@ class CheckoutControllerTest {
     }
 
     @Test
-    void retriesTheSameCheckoutWithoutConsumingNewCartItems() throws Exception {
+    void retriesTheSameCheckoutWithoutConsumingNewCartItems(@Autowired JdbcClient jdbc) throws Exception {
         var customer = CustomerSession.signIn(mvc);
         var key = UUID.randomUUID();
         addBook(customer, bookId);
@@ -101,6 +101,9 @@ class CheckoutControllerTest {
         assertThat(placeOrder(customer, key)).isEqualTo(firstOrder);
         customer.perform(get(CART)).andExpect(jsonPath("$.items[0].quantity").value(2));
         customer.perform(get(ORDERS)).andExpect(jsonPath("$.totalElements").value(1));
+        var orderId = UUID.fromString(firstOrder.substring(ORDERS.length() + 1));
+        assertThat(jdbc.sql("SELECT order_id FROM order_outbox WHERE order_id = :id")
+                .param("id", orderId).query(UUID.class).list()).containsExactly(orderId);
     }
 
     @Test
