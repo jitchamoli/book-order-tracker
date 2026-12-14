@@ -28,7 +28,7 @@ public class OrderProcessingService {
         }
         var items = orders.findStockRequests(orderId);
         if (items.isEmpty()) {
-            throw new IllegalStateException("Pending order has no items: " + orderId);
+            throw new InvalidOrderException("Pending order has no items: " + orderId);
         }
 
         // Lock inventory in book ID order so overlapping carts acquire locks consistently.
@@ -38,5 +38,11 @@ public class OrderProcessingService {
             items.forEach(item -> inventory.deduct(item.bookId(), item.quantity()));
         }
         orders.updateStatus(orderId, available ? OrderStatus.CONFIRMED : OrderStatus.REJECTED);
+    }
+
+    public static class InvalidOrderException extends RuntimeException {
+        InvalidOrderException(String message) {
+            super(message);
+        }
     }
 }

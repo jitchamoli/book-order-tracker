@@ -165,3 +165,11 @@ then confirms the order and deducts stock, or rejects it when stock is short.
 Follow the checkout `Location` to see the result. Previously pending orders
 are also queued by the migration. While processing is disabled or Kafka is
 unavailable, orders wait in `PENDING`.
+
+The consumer retries temporary database failures. Invalid events go directly
+to `bookshop.orders.placed.v1.DLT`, and other processing failures go there
+after four retries. After Kafka acknowledges the dead-letter record, the app
+logs `Order event sent to dead-letter topic` at ERROR level. Use that log entry
+as the alert signal in a deployed environment. Inspect the original event and
+exception headers, correct the underlying problem, and replay the event if the
+order is still `PENDING`.
