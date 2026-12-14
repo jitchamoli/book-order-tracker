@@ -2,6 +2,7 @@ package com.bookshop.ordertracker.order.service;
 
 import com.bookshop.ordertracker.cart.service.CartService;
 import com.bookshop.ordertracker.order.domain.Order;
+import com.bookshop.ordertracker.order.repository.OrderOutboxRepository;
 import com.bookshop.ordertracker.order.repository.OrderRepository;
 import com.bookshop.ordertracker.user.service.UserAccountService;
 import org.springframework.stereotype.Service;
@@ -16,11 +17,14 @@ import java.util.UUID;
 public class OrderService {
 
     private final OrderRepository orderRepository;
+    private final OrderOutboxRepository outbox;
     private final CartService cartService;
     private final UserAccountService accountService;
 
-    OrderService(OrderRepository orderRepository, CartService cartService, UserAccountService accountService) {
+    OrderService(OrderRepository orderRepository, OrderOutboxRepository outbox,
+                 CartService cartService, UserAccountService accountService) {
         this.orderRepository = orderRepository;
+        this.outbox = outbox;
         this.cartService = cartService;
         this.accountService = accountService;
     }
@@ -44,6 +48,7 @@ public class OrderService {
                 .toList();
         var orderId = UUID.randomUUID();
         orderRepository.insert(orderId, accountId, idempotencyKey, items);
+        outbox.enqueue(orderId);
         var summary = orderRepository.findById(accountId, orderId).orElseThrow();
         return Optional.of(new Order(summary.id(), summary.status(), summary.createdAt(), items));
     }

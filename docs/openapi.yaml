@@ -548,6 +548,7 @@ components:
           format: uuid
         status:
           type: string
+          description: PENDING until processed, then CONFIRMED or REJECTED according to available inventory.
           example: PENDING
         createdAt:
           type: string

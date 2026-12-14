@@ -6,7 +6,7 @@ and track each order through fulfillment.
 
 The backend offers a paginated PostgreSQL book catalog, customer registration
 and sign-in, and versioned APIs for carts, checkout, and order history. Kafka
-processing and a web storefront are planned.
+processes checkout orders against inventory. A web storefront is planned.
 
 ## Run locally
 
@@ -137,5 +137,54 @@ Use `GET /api/v1/orders?page=0&size=20` for your order history, newest first.
 Use `GET /api/v1/orders/{id}` for a single order and its items. Both routes
 require sign-in, and only the order's owner can retrieve its details.
 
-Checkout replaces the original demo `POST /api/v1/orders` route. New orders
-stay `PENDING` until Kafka-based processing is added.
+Checkout replaces the original demo `POST /api/v1/orders` route.
+
+### Process orders locally with Kafka
+
+Run the app once with the default settings to apply the Flyway migrations. Seed
+the catalog and then load stock before enabling processing. The seed assigns
+five copies to *A Field Guide to Astronomy* and twenty to other seeded books.
+Running it again preserves existing inventory counts.
+
+```sh
+docker compose exec -T db psql -U bookshop -d bookshop \
+  -v ON_ERROR_STOP=1 -f - < scripts/seed-inventory.sql
+docker compose up -d --wait kafka
+```
+
+Restart the app with `BOOKSHOP_ORDER_PROCESSING_ENABLED=true`. In IntelliJ, set
+it in the run configuration's environment variables. If running from the shell:
+
+```sh
+BOOKSHOP_ORDER_PROCESSING_ENABLED=true ./mvnw spring-boot:run
+```
+
+Checkout writes a pending order and an outbox record in one transaction.
+The publisher sends the order ID to `bookshop.orders.placed.v1`; the consumer
+then confirms the order and deducts stock, or rejects it when stock is short.
+Follow the checkout `Location` to see the result. Previously pending orders
+are also queued by the migration. While processing is disabled or Kafka is
+unavailable, orders wait in `PENDING`.
+
+The consumer retries temporary database failures. Invalid events go directly
+to `bookshop.orders.placed.v1.DLT`, and other processing failures go there
+after four retries. After Kafka acknowledges the dead-letter record, the app
+logs `Order event sent to dead-letter topic` at ERROR level. Use that log entry
+as the alert signal in a deployed environment. Inspect the original event and
+exception headers, correct the underlying problem, and replay the event if the
+order is still `PENDING`.
+
+### Run the Kafka integration test
+
+With Docker running, run this command from the repo root.
+
+```sh
+./mvnw test -Dbookshop.kafka.integration=true -Dtest=OrderKafkaIntegrationTest
+```
+
+The test starts its own PostgreSQL and Kafka containers under a separate
+Compose project. It checks out during a broker outage, waits for recovery,
+then checks dead-letter routing and verifies that replay deducts stock only
+once. The test removes its containers and volumes afterward. It uses local
+ports 15432 and 19092 by default. Override them with
+`-Dbookshop.integration.db-port` and `-Dbookshop.integration.kafka-port` if needed.
