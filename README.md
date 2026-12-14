@@ -173,3 +173,18 @@ logs `Order event sent to dead-letter topic` at ERROR level. Use that log entry
 as the alert signal in a deployed environment. Inspect the original event and
 exception headers, correct the underlying problem, and replay the event if the
 order is still `PENDING`.
+
+### Run the Kafka integration test
+
+With Docker running, run this command from the repo root.
+
+```sh
+./mvnw test -Dbookshop.kafka.integration=true -Dtest=OrderKafkaIntegrationTest
+```
+
+The test starts its own PostgreSQL and Kafka containers under a separate
+Compose project. It checks out during a broker outage, waits for recovery,
+then checks dead-letter routing and verifies that replay deducts stock only
+once. The test removes its containers and volumes afterward. It uses local
+ports 15432 and 19092 by default. Override them with
+`-Dbookshop.integration.db-port` and `-Dbookshop.integration.kafka-port` if needed.
