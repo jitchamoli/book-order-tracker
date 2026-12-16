@@ -2,8 +2,8 @@ package com.bookshop.ordertracker.order.service;
 
 import com.bookshop.ordertracker.inventory.repository.InventoryRepository;
 import com.bookshop.ordertracker.order.domain.OrderStatus;
+import com.bookshop.ordertracker.order.domain.StockRequest;
 import com.bookshop.ordertracker.order.repository.OrderRepository;
-import com.bookshop.ordertracker.order.repository.OrderRepository.StockRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

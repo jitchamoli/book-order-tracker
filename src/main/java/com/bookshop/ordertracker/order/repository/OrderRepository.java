@@ -2,6 +2,7 @@ package com.bookshop.ordertracker.order.repository;
 
 import com.bookshop.ordertracker.order.domain.Order;
 import com.bookshop.ordertracker.order.domain.OrderStatus;
+import com.bookshop.ordertracker.order.domain.StockRequest;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -122,8 +123,5 @@ public class OrderRepository {
     public void updateStatus(UUID orderId, OrderStatus status) {
         jdbcClient.sql("UPDATE customer_orders SET status = :status WHERE id = :id")
                 .param("id", orderId).param("status", status.name()).update();
-    }
-
-    public record StockRequest(long bookId, int quantity) {
     }
 }
