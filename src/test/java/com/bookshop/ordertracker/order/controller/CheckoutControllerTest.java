@@ -1,5 +1,6 @@
 package com.bookshop.ordertracker.order.controller;
 
+import com.jayway.jsonpath.JsonPath;
 import com.bookshop.ordertracker.support.CustomerSession;
 import com.bookshop.ordertracker.order.service.OrderProcessingService;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,13 +68,23 @@ class CheckoutControllerTest {
         var otherCustomer = CustomerSession.signIn(mvc);
         addBook(customer, bookId);
         addBook(customer, secondBookId);
-        String location = placeOrder(customer, UUID.randomUUID());
+        var receipt = customer.write(checkout(UUID.randomUUID()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.createdAt").isString())
+                .andReturn().getResponse();
+        String location = receipt.getHeader(HttpHeaders.LOCATION);
+        String orderId = JsonPath.read(receipt.getContentAsString(), "$.id");
+        String createdAt = JsonPath.read(receipt.getContentAsString(), "$.createdAt");
+        assertThat(location).isEqualTo(ORDERS + "/" + orderId);
 
         customer.perform(get(CART)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         jdbcClient.sql("UPDATE books SET price = 29.99 WHERE id = :id").param("id", bookId).update();
         customer.perform(get(location))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orderId))
                 .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.createdAt").value(createdAt))
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].bookId").value(bookId))
                 .andExpect(jsonPath("$.items[0].unitPrice").value(19.99))

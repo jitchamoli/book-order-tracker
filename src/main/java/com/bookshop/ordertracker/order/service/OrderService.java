@@ -47,9 +47,8 @@ public class OrderService {
                         item.unitPrice(), item.currency(), item.quantity()))
                 .toList();
         var orderId = UUID.randomUUID();
-        orderRepository.insert(orderId, accountId, idempotencyKey, items);
+        var summary = orderRepository.insert(orderId, accountId, idempotencyKey, items);
         outbox.enqueue(orderId);
-        var summary = orderRepository.findById(accountId, orderId).orElseThrow();
         return Optional.of(new Order(summary.id(), summary.status(), summary.createdAt(), items));
     }
 
