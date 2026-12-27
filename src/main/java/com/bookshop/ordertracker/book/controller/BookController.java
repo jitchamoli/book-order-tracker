@@ -1,7 +1,9 @@
 package com.bookshop.ordertracker.book.controller;
 
-import com.bookshop.ordertracker.book.domain.Book;
 import com.bookshop.ordertracker.book.domain.BookCursor;
+import com.bookshop.ordertracker.book.dto.BookPageResponse;
+import com.bookshop.ordertracker.book.dto.BookResponse;
+import com.bookshop.ordertracker.book.dto.BookSliceResponse;
 import com.bookshop.ordertracker.book.service.BookCatalogService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -16,12 +18,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -84,17 +84,5 @@ class BookController {
         }
         String value = cursor.id() + "\n" + cursor.title();
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
-    }
-
-    record BookPageResponse(List<BookResponse> items, int page, int size, long totalElements, long totalPages) {
-    }
-
-    record BookSliceResponse(List<BookResponse> items, String nextCursor) {
-    }
-
-    record BookResponse(long id, String isbn, String title, String author, BigDecimal price, String currency) {
-        static BookResponse from(Book book) {
-            return new BookResponse(book.id(), book.isbn(), book.title(), book.author(), book.price(), book.currency());
-        }
     }
 }
