@@ -65,6 +65,11 @@ curl 'http://127.0.0.1:8080/api/v1/books?page=0&size=20'
 range is 1 to 100. Books sort by title, then by ID. A page past the end returns
 an empty `items` array, and invalid pagination parameters return `400 Bad Request`.
 
+For sequential browsing, start with `GET /api/v1/books?cursor=&size=20`.
+This returns `items` and `nextCursor`. Pass the returned value as `cursor`
+to get the next batch. A null `nextCursor` marks the end. Send either
+`page` or `cursor` in a request.
+
 Use `GET /api/v1/books/{id}` to fetch a book by its catalog ID. An unknown ID
 returns `404 Not Found`.
 

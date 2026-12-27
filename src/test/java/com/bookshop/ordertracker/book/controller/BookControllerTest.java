@@ -1,5 +1,6 @@
 package com.bookshop.ordertracker.book.controller;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -102,6 +104,34 @@ class BookControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty())
                 .andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    @Test
+    void followsCatalogCursorsAcrossDuplicateTitlesEvenAfterTheAnchorIsDeleted(@Autowired JdbcClient jdbc)
+            throws Exception {
+        var first = mvc.perform(get(BOOKS).param("cursor", "").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].isbn").value("9780000000000"))
+                .andExpect(jsonPath("$.totalElements").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.nextCursor").isString())
+                .andReturn().getResponse();
+        String cursor = JsonPath.read(first.getContentAsString(), "$.nextCursor");
+
+        jdbc.sql("DELETE FROM books WHERE isbn = '9780000000000'").update();
+
+        mvc.perform(get(BOOKS).param("cursor", cursor).param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].isbn").value("9780000000001"))
+                .andExpect(jsonPath("$.items[1].isbn").value("9780000000002"))
+                .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    void rejectsMalformedCursorsAndMixedPaginationModes() throws Exception {
+        mvc.perform(get(BOOKS).param("cursor", "invalid!")).andExpect(status().isBadRequest());
+        mvc.perform(get(BOOKS).param("cursor", "").param("page", "0")).andExpect(status().isBadRequest());
     }
 
     @ParameterizedTest
