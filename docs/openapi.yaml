@@ -27,7 +27,11 @@ paths:
       tags: [Books]
       operationId: listBooks
       summary: List books
-      description: Books sort by title and then by ID. A page past the end has an empty items array.
+      description: |
+        Books sort by title and then by ID. Use page for numbered pages with
+        exact totals, or cursor for sequential browsing. Send an empty cursor
+        to start, then use the returned nextCursor. Send one pagination mode
+        per request. A page past the end has an empty items array.
       parameters:
         - name: page
           in: query
@@ -37,6 +41,13 @@ paths:
             format: int32
             minimum: 0
             default: 0
+        - name: cursor
+          in: query
+          description: Empty for the first page, or the nextCursor from a previous response.
+          allowEmptyValue: true
+          schema:
+            type: string
+            maxLength: 1400
         - name: size
           in: query
           description: Maximum number of books in a page.
@@ -47,11 +58,13 @@ paths:
             default: 20
       responses:
         '200':
-          description: A page of books and counts for the whole catalog.
+          description: A numbered page with totals or a cursor page with a continuation token.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BookPage'
+                oneOf:
+                  - $ref: '#/components/schemas/BookPage'
+                  - $ref: '#/components/schemas/BookSlice'
               example:
                 items:
                   - id: 10
@@ -65,7 +78,7 @@ paths:
                 totalElements: 100
                 totalPages: 100
         '400':
-          description: The page or size is invalid.
+          description: Invalid pagination parameters, or page and cursor were sent together.
 
   /api/v1/books/{id}:
     get:
@@ -482,6 +495,17 @@ components:
           type: integer
           format: int64
           minimum: 0
+    BookSlice:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Book'
+        nextCursor:
+          type: [string, 'null']
+          description: Pass this value as cursor for the next page. Null marks the end.
     CsrfToken:
       type: object
       required: [headerName, token]
